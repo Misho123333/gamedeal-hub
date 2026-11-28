@@ -1,0 +1,10 @@
+{
+  "description": "Track and discover the best gaming deals with a sleek interface, featuring free game alerts, wishlist management, and price tracking for avid gamers.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
