@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import type { User } from "@supabase/supabase-js"
 import { supabase } from "./lib/supabase"
 
@@ -644,6 +644,8 @@ function HomeScreen({
     const [minDiscount, setMinDiscount] = useState(0)
     const [draftMinDiscount, setDraftMinDiscount] = useState(0)
     const [heroIndex, setHeroIndex] = useState(0)
+    const contentRef = useRef<HTMLDivElement>(null)
+    const [showBackToTop, setShowBackToTop] = useState(false)
 
     const genreOptions = ["Action", "RPG", "Indie", "Strategy", "Sports"]
     const activeFilterCount =
@@ -876,7 +878,13 @@ function HomeScreen({
 
     return (
         <>
-            <div className="phone-content home-screen">
+            <div
+                ref={contentRef}
+                className="phone-content home-screen"
+                onScroll={(event) => {
+                    setShowBackToTop(event.currentTarget.scrollTop > 350)
+                }}
+            >
                 <header className="app-header">
                     <Logo />
                     <button
@@ -1053,6 +1061,22 @@ function HomeScreen({
                             </button>
                         )}
                 </div>
+
+                {showBackToTop && (
+                    <button
+                        type="button"
+                        className="back-to-top-button"
+                        aria-label="Back to top"
+                        onClick={() =>
+                            contentRef.current?.scrollTo({
+                                top: 0,
+                                behavior: "smooth",
+                            })
+                        }
+                    >
+                        ↑
+                    </button>
+                )}
 
                 <BottomNav current="home" onNavigate={onNavigate} />
             </div>
