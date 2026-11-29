@@ -633,6 +633,8 @@ function HomeScreen({
     const [categoryErrors, setCategoryErrors] =
         useState<Record<string, string | null>>({})
     const [query, setQuery] = useState("")
+    const [searchResults, setSearchResults] = useState<Deal[]>([])
+    const [searching, setSearching] = useState(false)
     const [filterOpen, setFilterOpen] = useState(false)
     const [notificationsOpen, setNotificationsOpen] = useState(false)
     const [genres, setGenres] = useState<string[]>([])
@@ -685,17 +687,66 @@ function HomeScreen({
         return () => window.clearInterval(timer)
     }, [topDiscountDeals.length])
 
+    useEffect(() => {
+        const trimmed = query.trim()
+        if (!trimmed) {
+            setSearchResults([])
+            setSearching(false)
+            return
+        }
+
+        const controller = new AbortController()
+        const timer = window.setTimeout(async () => {
+            setSearching(true)
+            try {
+                const filter = storeFilters.find((item) => item.name === category)
+                if (filter?.source === "gamerpower") {
+                    setSearchResults([])
+                    return
+                }
+                const storeParam = filter?.storeID
+                    ? `storeID=${filter.storeID}`
+                    : "storeID=1,7,8,13,25"
+                const url = `https://www.cheapshark.com/api/1.0/deals?${storeParam}&title=${encodeURIComponent(trimmed)}&pageSize=30`
+
+                const response = await fetch(url, { signal: controller.signal })
+                if (!response.ok) return
+
+                const rawDeals = (await response.json()) as CheapSharkDeal[]
+                if (!Array.isArray(rawDeals)) return
+
+                const storeNames = filter?.storeID
+                    ? new Map([[filter.storeID, filter.name]])
+                    : majorStoreNames
+                const mapped = rawDeals.map((deal) => toDeal(deal, storeNames))
+
+                setSearchResults(mapped)
+                onDealsLoaded(mapped)
+            } catch (err) {
+                if (err instanceof DOMException && err.name === "AbortError") return
+            } finally {
+                setSearching(false)
+            }
+        }, 400)
+
+        return () => {
+            window.clearTimeout(timer)
+            controller.abort()
+        }
+    }, [query, category])
+
     const activeHeroDeal = topDiscountDeals[heroIndex] ?? null
 
-    const visibleDeals = sourceDeals.filter(
+    const isSearching = query.trim().length > 0
+    const activePool = isSearching ? searchResults : sourceDeals
+
+    const visibleDeals = activePool.filter(
         (deal) =>
-            deal.title.toLowerCase().includes(query.trim().toLowerCase()) &&
             (!freeOnly || deal.price === "FREE") &&
             parseDiscountPercent(deal.discount) >= minDiscount,
     )
-    const draftMatchCount = sourceDeals.filter(
+    const draftMatchCount = activePool.filter(
         (deal) =>
-            deal.title.toLowerCase().includes(query.trim().toLowerCase()) &&
             (!draftFreeOnly || deal.price === "FREE") &&
             parseDiscountPercent(deal.discount) >= draftMinDiscount,
     ).length
@@ -952,8 +1003,8 @@ function HomeScreen({
                 </div>
 
                 <div className="deal-list">
-                    {categoryLoading && <DealListSkeleton />}
-                    {categoryError && !categoryLoading && (
+                    {(categoryLoading || searching) && <DealListSkeleton />}
+                    {categoryError && !categoryLoading && !searching && (
                         <div className="data-message error-message">
                             {categoryError}
                             <button
@@ -964,10 +1015,14 @@ function HomeScreen({
                             </button>
                         </div>
                     )}
-                    {!categoryLoading && !categoryError && visibleDeals.length === 0 && (
-                        <div className="data-message">No matching live deals found.</div>
-                    )}
                     {!categoryLoading &&
+                        !searching &&
+                        !categoryError &&
+                        visibleDeals.length === 0 && (
+                            <div className="data-message">No matching live deals found.</div>
+                        )}
+                    {!categoryLoading &&
+                        !searching &&
                         visibleDeals.map((deal) => (
                             <DealCard
                                 deal={deal}
@@ -978,7 +1033,8 @@ function HomeScreen({
                                 onOpen={() => onOpenDeal(deal)}
                             />
                         ))}
-                    {!categoryLoading &&
+                    {!isSearching &&
+                        !categoryLoading &&
                         !categoryError &&
                         visibleDeals.length > 0 &&
                         (hasMoreByCategory[category] ?? true) && (
@@ -2438,7 +2494,7 @@ export default function App() {
                     formatPrice={formatPrice}
                     savedIds={savedIds}
                     notifications={notifications}
-                    unreadIds={unreadIds}
+                    unreadIds={unreadNotificationIds}
                     onMarkAllRead={() => setReadNotificationIds([])}
                     onToggleSaved={(id) => void toggleSaved(id)}
                     onOpenDeal={openDeal}
