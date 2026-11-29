@@ -2052,21 +2052,22 @@ button {
 
 .currency-selector {
   margin-top: 10px;
-  padding: 3px;
+  padding: 4px;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 3px;
-  border-radius: 10px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  border-radius: 12px;
   background: #0e1015;
 }
 
 .currency-selector button {
-  height: 29px;
+  width: 100%;
+  height: 36px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 9px;
   color: #6f7582;
   cursor: pointer;
-  font: 700 8px "Space Grotesk", sans-serif;
+  font: 700 11px "Space Grotesk", sans-serif;
   background: transparent;
 }
 
@@ -2309,4 +2310,78 @@ button {
     border-width: 5px;
     border-radius: 44px;
   }
+}
+
+/* Уголемено заглавие и бутон за вход + по-компактни спомагателни текстове */
+.bottom-sheet .sheet-header h2 {
+  font-size: 27px;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+
+.bottom-sheet form {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bottom-sheet form strong,
+.bottom-sheet form h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.bottom-sheet form p,
+.bottom-sheet form small,
+.bottom-sheet form label {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #8b91a2;
+}
+
+.bottom-sheet form input {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid #2e323e;
+  border-radius: 11px;
+  color: #f7f8f2;
+  font-size: 13px;
+  background: #0e1015;
+  outline: none;
+}
+
+.bottom-sheet form input:focus {
+  border-color: var(--lime);
+}
+
+.bottom-sheet form button[type="submit"],
+.bottom-sheet .sheet-primary-button {
+  width: 100%;
+  height: 50px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 13px;
+  color: #11130e;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  background: var(--lime);
+  box-shadow: 0 10px 24px rgba(198, 255, 69, 0.16);
+}
+
+.bottom-sheet form button[type="button"] {
+  width: 100%;
+  height: 36px;
+  border: 1px solid #2b2f3a;
+  border-radius: 10px;
+  color: #9ba1b0;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  background: #1a1c24;
 }
