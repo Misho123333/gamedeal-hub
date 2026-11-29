@@ -2061,7 +2061,10 @@ export default function App() {
     }, [])
 
     useEffect(() => {
-        if (!user) return
+        if (!user) {
+            setSavedIds([])
+            return
+        }
 
         const loadUserCloudData = async () => {
             const [{ data: wishlistRows }, { data: prefs }] = await Promise.all([
@@ -2199,11 +2202,12 @@ export default function App() {
                 }
 
                 const liveDeals = [...freeDeals, ...cheapSharkDeals]
-                setDeals(liveDeals)
-                setSelectedDeal(liveDeals[0] ?? null)
-                if (!user) {
-                    setSavedIds(liveDeals.slice(0, 4).map((deal) => deal.id))
-                }
+                setDeals((prev) => {
+                    const map = new Map(prev.map((d) => [d.id, d] as const))
+                    liveDeals.forEach((ld) => map.set(ld.id, ld))
+                    return Array.from(map.values())
+                })
+                setSelectedDeal((prev) => prev ?? liveDeals[0] ?? null)
             } catch (requestError) {
                 if (
                     requestError instanceof DOMException &&
@@ -2242,16 +2246,19 @@ export default function App() {
         } else {
             const deal = deals.find((d) => d.id === id)
             if (!deal) return
-            await supabase.from("wishlists").insert({
-                user_id: user.id,
-                game_id: deal.id,
-                title: deal.title,
-                store_name: deal.store,
-                thumb_url: deal.image,
-                normal_price: parseUsdPrice(deal.old),
-                current_price: parseUsdPrice(deal.price),
-                deal_url: deal.dealUrl,
-            })
+            await supabase.from("wishlists").upsert(
+                {
+                    user_id: user.id,
+                    game_id: deal.id,
+                    title: deal.title,
+                    store_name: deal.store,
+                    thumb_url: deal.image,
+                    normal_price: parseUsdPrice(deal.old),
+                    current_price: parseUsdPrice(deal.price),
+                    deal_url: deal.dealUrl,
+                },
+                { onConflict: "user_id,game_id" },
+            )
         }
     }
 
@@ -2266,17 +2273,8 @@ export default function App() {
         }
         if (!user) return
 
-        if (exists) {
-            await supabase
-                .from("wishlists")
-                .update({
-                    target_price: targetPrice,
-                    notify_only_free: notifyOnlyFree,
-                })
-                .eq("user_id", user.id)
-                .eq("game_id", deal.id)
-        } else {
-            await supabase.from("wishlists").insert({
+        await supabase.from("wishlists").upsert(
+            {
                 user_id: user.id,
                 game_id: deal.id,
                 title: deal.title,
@@ -2287,8 +2285,9 @@ export default function App() {
                 target_price: targetPrice,
                 notify_only_free: notifyOnlyFree,
                 deal_url: deal.dealUrl,
-            })
-        }
+            },
+            { onConflict: "user_id,game_id" },
+        )
     }
 
     const openDeal = (deal: Deal) => {
