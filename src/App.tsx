@@ -3,7 +3,7 @@ import type { User } from "@supabase/supabase-js"
 import { supabase } from "./lib/supabase"
 
 const CHEAPSHARK_DEALS_URL =
-    "https://www.cheapshark.com/api/1.0/deals?storeID=1,7,8,13,25&sortBy=DealRating&pageSize=30"
+    "https://www.cheapshark.com/api/1.0/deals?storeID=1,7,8,13,25&sortBy=DealRating"
 const GAMERPOWER_GIVEAWAYS_URL =
     "https://www.gamerpower.com/api/giveaways?platform=pc"
 
@@ -16,31 +16,31 @@ const storeFilters = [
     },
     {
         name: "Steam",
-        url: "https://www.cheapshark.com/api/1.0/deals?storeID=1&pageSize=20",
+        url: "https://www.cheapshark.com/api/1.0/deals?storeID=1",
         source: "cheapshark",
         storeID: "1",
     },
     {
         name: "Epic Games Store",
-        url: "https://www.cheapshark.com/api/1.0/deals?storeID=25&pageSize=20",
+        url: "https://www.cheapshark.com/api/1.0/deals?storeID=25",
         source: "cheapshark",
         storeID: "25",
     },
     {
         name: "GOG",
-        url: "https://www.cheapshark.com/api/1.0/deals?storeID=7&pageSize=20",
+        url: "https://www.cheapshark.com/api/1.0/deals?storeID=7",
         source: "cheapshark",
         storeID: "7",
     },
     {
         name: "Ubisoft",
-        url: "https://www.cheapshark.com/api/1.0/deals?storeID=13&pageSize=20",
+        url: "https://www.cheapshark.com/api/1.0/deals?storeID=13",
         source: "cheapshark",
         storeID: "13",
     },
     {
         name: "EA",
-        url: "https://www.cheapshark.com/api/1.0/deals?storeID=8&pageSize=20",
+        url: "https://www.cheapshark.com/api/1.0/deals?storeID=8",
         source: "cheapshark",
         storeID: "8",
     },
@@ -622,7 +622,14 @@ function HomeScreen({
     const categories = storeFilters.map((filter) => filter.name)
     const [category, setCategory] = useState("All")
     const [categoryDeals, setCategoryDeals] = useState<Record<string, Deal[]>>({})
+    const [categoryPages, setCategoryPages] = useState<Record<string, number>>({
+        All: 0,
+    })
+    const [hasMoreByCategory, setHasMoreByCategory] = useState<
+        Record<string, boolean>
+    >({ All: true })
     const [loadingCategories, setLoadingCategories] = useState<string[]>([])
+    const [loadingMore, setLoadingMore] = useState(false)
     const [categoryErrors, setCategoryErrors] =
         useState<Record<string, string | null>>({})
     const [query, setQuery] = useState("")
@@ -693,15 +700,28 @@ function HomeScreen({
             parseDiscountPercent(deal.discount) >= draftMinDiscount,
     ).length
 
-    const fetchCategoryDeals = async (nextCategory: string) => {
+    const fetchCategoryDeals = async (nextCategory: string, page = 0) => {
         const filter = storeFilters.find((item) => item.name === nextCategory)
-        if (!filter || loadingCategories.includes(nextCategory)) return
-        setLoadingCategories((current) => [...current, nextCategory])
+        if (!filter || loadingCategories.includes(nextCategory) || loadingMore) {
+            return
+        }
+
+        if (page === 0) {
+            setLoadingCategories((current) => [...current, nextCategory])
+        } else {
+            setLoadingMore(true)
+        }
         setCategoryErrors((current) => ({ ...current, [nextCategory]: null }))
+
         try {
+            const requestUrl =
+                filter.source === "gamerpower"
+                    ? filter.url
+                    : `${filter.url}&pageSize=20&pageNumber=${page}`
+
             const [response, pcGiveawaysResponse] = await Promise.all([
-                fetch(filter.url),
-                filter.source === "all"
+                fetch(requestUrl),
+                filter.source === "all" && page === 0
                     ? fetch(GAMERPOWER_GIVEAWAYS_URL).catch(() => null)
                     : Promise.resolve(null),
             ])
@@ -719,18 +739,23 @@ function HomeScreen({
                     ...toGiveawayDeal(giveaway),
                     store: "Google Play",
                 }))
+                setHasMoreByCategory((prev) => ({ ...prev, [nextCategory]: false }))
             } else {
                 const rawDeals = (await response.json()) as CheapSharkDeal[]
                 if (!Array.isArray(rawDeals)) {
                     throw new Error(`${nextCategory} returned an unexpected response.`)
                 }
+                setHasMoreByCategory((prev) => ({
+                    ...prev,
+                    [nextCategory]: rawDeals.length === 20,
+                }))
 
                 const storeNames = filter.storeID
                     ? new Map([[filter.storeID, filter.name]])
                     : majorStoreNames
                 const cheapSharkDeals = rawDeals.map((deal) => toDeal(deal, storeNames))
                 let freeDeals: Deal[] = []
-                if (filter.source === "all" && pcGiveawaysResponse?.ok) {
+                if (filter.source === "all" && page === 0 && pcGiveawaysResponse?.ok) {
                     const giveaways =
                         (await pcGiveawaysResponse.json()) as GamerPowerGiveaway[]
                     if (Array.isArray(giveaways)) {
@@ -740,10 +765,19 @@ function HomeScreen({
                 liveDeals = [...freeDeals, ...cheapSharkDeals]
             }
 
-            setCategoryDeals((current) => ({
-                ...current,
-                [nextCategory]: liveDeals,
-            }))
+            setCategoryPages((prev) => ({ ...prev, [nextCategory]: page }))
+            setCategoryDeals((current) => {
+                const existing =
+                    page === 0
+                        ? []
+                        : current[nextCategory] ?? (nextCategory === "All" ? deals : [])
+                const merged = new Map(existing.map((d) => [d.id, d] as const))
+                liveDeals.forEach((d) => merged.set(d.id, d))
+                return {
+                    ...current,
+                    [nextCategory]: Array.from(merged.values()),
+                }
+            })
             onDealsLoaded(liveDeals)
         } catch (requestError) {
             setCategoryErrors((current) => ({
@@ -757,12 +791,15 @@ function HomeScreen({
             setLoadingCategories((current) =>
                 current.filter((item) => item !== nextCategory),
             )
+            setLoadingMore(false)
         }
     }
 
     const selectCategory = (nextCategory: string) => {
         setCategory(nextCategory)
-        void fetchCategoryDeals(nextCategory)
+        if (!Object.prototype.hasOwnProperty.call(categoryDeals, nextCategory)) {
+            void fetchCategoryDeals(nextCategory, 0)
+        }
     }
 
     const openFilters = () => {
@@ -921,7 +958,7 @@ function HomeScreen({
                             {categoryError}
                             <button
                                 type="button"
-                                onClick={() => void fetchCategoryDeals(category)}
+                                onClick={() => void fetchCategoryDeals(category, 0)}
                             >
                                 Retry
                             </button>
@@ -941,6 +978,24 @@ function HomeScreen({
                                 onOpen={() => onOpenDeal(deal)}
                             />
                         ))}
+                    {!categoryLoading &&
+                        !categoryError &&
+                        visibleDeals.length > 0 &&
+                        (hasMoreByCategory[category] ?? true) && (
+                            <button
+                                type="button"
+                                className="add-game-button"
+                                disabled={loadingMore}
+                                onClick={() =>
+                                    void fetchCategoryDeals(
+                                        category,
+                                        (categoryPages[category] ?? 0) + 1,
+                                    )
+                                }
+                            >
+                                {loadingMore ? "Loading..." : "＋ Load more deals"}
+                            </button>
+                        )}
                 </div>
 
                 <BottomNav current="home" onNavigate={onNavigate} />
@@ -2173,7 +2228,9 @@ export default function App() {
         const loadLiveData = async () => {
             try {
                 const [dealsResponse, giveawaysResponse] = await Promise.all([
-                    fetch(CHEAPSHARK_DEALS_URL, { signal: controller.signal }),
+                    fetch(`${CHEAPSHARK_DEALS_URL}&pageSize=20&pageNumber=0`, {
+                        signal: controller.signal,
+                    }),
                     fetch(GAMERPOWER_GIVEAWAYS_URL, {
                         signal: controller.signal,
                     }).catch(() => null),
@@ -2381,7 +2438,7 @@ export default function App() {
                     formatPrice={formatPrice}
                     savedIds={savedIds}
                     notifications={notifications}
-                    unreadIds={unreadNotificationIds}
+                    unreadIds={unreadIds}
                     onMarkAllRead={() => setReadNotificationIds([])}
                     onToggleSaved={(id) => void toggleSaved(id)}
                     onOpenDeal={openDeal}
