@@ -2146,7 +2146,7 @@ export default function App() {
         const loadExchangeRate = async () => {
             try {
                 const response = await fetch(
-                    "https://api.frankfurter.app/latest?from=USD&to=EUR",
+                    "https://open.er-api.com/v6/latest/USD",
                     { signal: controller.signal },
                 )
                 if (!response.ok) return
