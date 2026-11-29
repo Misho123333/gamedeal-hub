@@ -2385,3 +2385,51 @@ button {
   cursor: pointer;
   background: #1a1c24;
 }
+
+/* Залепена лента за търсене при скрол */
+.home-screen .search-row {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  margin-top: 0;
+  padding-top: 8px;
+  padding-bottom: 10px;
+  background: linear-gradient(
+    180deg,
+    var(--ink) 78%,
+    rgba(9, 10, 15, 0) 100%
+  );
+  backdrop-filter: blur(10px);
+}
+
+/* Плаващ бутон за връщане най-отгоре */
+.back-to-top-button {
+  position: fixed;
+  right: 19px;
+  bottom: calc(82px + env(safe-area-inset-bottom));
+  z-index: 45;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--lime);
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  background: rgba(23, 26, 35, 0.94);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+  transition:
+    transform 160ms ease,
+    background 160ms ease,
+    color 160ms ease;
+}
+
+.back-to-top-button:hover {
+  transform: translateY(-2px);
+  color: var(--ink);
+  background: var(--lime);
+}
